@@ -1,0 +1,14 @@
+{
+  "name": "clementine",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "deploy": "node scripts/pywrangler.mjs deploy",
+    "dev": "node scripts/pywrangler.mjs dev",
+    "start": "node scripts/pywrangler.mjs dev",
+    "sync": "node scripts/pywrangler.mjs sync"
+  },
+  "devDependencies": {
+    "wrangler": "^4.162.0"
+  }
+}

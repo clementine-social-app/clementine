@@ -1,0 +1,26 @@
+[project]
+name = "clementine"
+version = "0.1.0"
+description = "Clementine - Privacy-First Community Backend"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    # FastAPI >=0.142 imports OpenTelemetry at module load, which calls uuid4()
+    # and breaks Cloudflare Workers startup (no entropy outside request context).
+    "fastapi>=0.115,<0.142",
+    "pydantic",
+    "httpx",
+    # Pure-Python multipart parser for photo uploads (no C extensions).
+    "python-multipart",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]
+
+# Keep the uv cache on the project drive so Windows + Pyodide can import
+# uv's interpreter probe module (broken when the cache is on another drive).
+[tool.uv]
+cache-dir = ".uv-cache"

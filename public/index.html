@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Clementine</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <meta name="theme-color" content="#12100e" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: "#0c0b0a", 900: "#12100e", 800: "#1c1916", 700: "#2a2521" },
+            peel: { 400: "#ffb35c", 500: "#f08c2e", 600: "#d96f14" },
+            mist: "#d8d0c6",
+          },
+          fontFamily: {
+            display: ['"Fraunces"', "Georgia", "serif"],
+            sans: ['"DM Sans"', "system-ui", "sans-serif"],
+          },
+          boxShadow: { glow: "0 0 40px rgba(240, 140, 46, 0.18)" },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:opsz,wght@9..144,500;9..144,650&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="font-sans text-mist antialiased pb-20">
+  <div id="busy-bar" class="hidden" aria-hidden="true"></div>
+  <div id="busy-pill" class="hidden rounded-full border border-white/10 bg-ink-800/95 px-4 py-2 text-xs text-mist shadow-glow">
+    Working…
+  </div>
+  <main id="app-main" class="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-10 pt-6">
+    <header id="app-header" class="mb-4 flex items-center justify-between gap-3">
+      <div>
+        <p class="font-display text-3xl font-semibold tracking-tight text-peel-400">Clementine</p>
+        <p class="text-xs leading-relaxed text-mist/70">
+          Private space. Your name, your terms.
+        </p>
+      </div>
+      <button type="button" id="panic-toggle-btn" class="hidden shrink-0 rounded-full border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/20">
+        🕶️ Ghost Mode
+      </button>
+    </header>
+
+    <div id="panic-banner" class="mb-4 hidden rounded-2xl border border-red-500/50 bg-red-950/80 p-4 text-sm text-red-100 shadow-glow">
+      <div class="flex items-center justify-between gap-3">
+        <div class="space-y-0.5">
+          <p class="font-semibold text-red-200">Ghost Mode Active</p>
+          <p class="text-xs text-red-300/80">Your profile is completely hidden from discovery and matches</p>
+        </div>
+        <button type="button" id="restore-visibility-btn" class="shrink-0 rounded-xl bg-red-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-400">
+          Restore Visibility
+        </button>
+      </div>
+    </div>
+
+    <div id="alert" class="mb-4 hidden rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200"></div>
+
+    <!-- Landing View (Unauthenticated Initial View) -->
+    <section id="view-landing" class="fade-in my-auto flex flex-col items-center justify-center text-center space-y-6 py-6">
+      <div class="relative">
+        <div class="absolute -inset-1 rounded-full bg-peel-500/20 blur-xl"></div>
+        <img src="/logo.png" alt="Clementine Logo" class="relative h-24 w-24 rounded-3xl object-cover shadow-glow border border-white/10" />
+      </div>
+
+      <div class="space-y-2 max-w-sm">
+        <h1 class="font-display text-4xl font-semibold tracking-tight text-peel-400">Clementine</h1>
+        <p class="text-xs leading-relaxed text-mist/80 font-medium px-2">
+          Private connections for our community in Jordan. No app store, 100% safe.
+        </p>
+      </div>
+
+      <div class="w-full max-w-xs space-y-3 pt-2">
+        <button type="button" id="landing-enter-btn" class="w-full rounded-2xl bg-peel-500 px-4 py-3.5 font-semibold text-ink-950 shadow-glow hover:bg-peel-400 transition">
+          Enter App
+        </button>
+        <button type="button" id="landing-about-btn" class="w-full rounded-2xl border border-white/10 bg-ink-800/80 px-4 py-3 text-sm font-medium text-mist/80 hover:text-white hover:bg-ink-700 transition">
+          About the App
+        </button>
+      </div>
+    </section>
+
+    <section id="view-auth" class="hidden fade-in space-y-5">
+      <div class="flex items-center justify-between text-xs text-mist/50 pb-1">
+        <button type="button" id="auth-back-to-landing" class="hover:text-mist hover:underline">← Home</button>
+        <button type="button" id="auth-about-btn" class="hover:text-peel-400 hover:underline">About the App</button>
+      </div>
+      <div class="flex gap-2 rounded-full bg-ink-800 p-1 text-sm">
+        <button type="button" data-auth-tab="register" onclick="setAuthTab('register')" class="auth-tab chip is-on flex-1 rounded-full px-3 py-2 font-medium">Register</button>
+        <button type="button" data-auth-tab="login" onclick="setAuthTab('login')" class="auth-tab chip flex-1 rounded-full px-3 py-2 font-medium">Log in</button>
+      </div>
+      <form id="auth-form" class="space-y-4">
+        <label class="block space-y-1.5">
+          <span class="text-xs uppercase tracking-wide text-mist/50">Username</span>
+          <input id="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+"
+            class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2"
+            placeholder="quiet_orange" autocomplete="username" />
+        </label>
+        <label class="block space-y-1.5">
+          <span class="text-xs uppercase tracking-wide text-mist/50">Password</span>
+          <input id="password" type="password" required minlength="8"
+            class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2"
+            placeholder="min 8 characters" autocomplete="current-password" />
+        </label>
+        <label id="invite-field" class="block space-y-1.5">
+          <span class="text-xs uppercase tracking-wide text-mist/50">Invite code <span class="normal-case text-mist/35">(optional under 50 users)</span></span>
+          <input id="invite_code" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2" placeholder="If you have one" />
+        </label>
+        <button id="auth-submit" type="submit" class="w-full rounded-2xl bg-peel-500 px-4 py-3.5 font-semibold text-ink-950 shadow-glow hover:bg-peel-400">
+          Create account
+        </button>
+      </form>
+    </section>
+
+    <section id="view-onboarding" class="hidden fade-in space-y-6">
+      <div class="flex items-center justify-between text-xs text-mist/50">
+        <span id="step-label">Your name · 1/6</span>
+        <div class="flex gap-1.5">
+          <span data-step-dot="1" class="h-1.5 w-4 rounded-full bg-peel-500"></span>
+          <span data-step-dot="2" class="h-1.5 w-4 rounded-full bg-ink-700"></span>
+          <span data-step-dot="3" class="h-1.5 w-4 rounded-full bg-ink-700"></span>
+          <span data-step-dot="4" class="h-1.5 w-4 rounded-full bg-ink-700"></span>
+          <span data-step-dot="5" class="h-1.5 w-4 rounded-full bg-ink-700"></span>
+          <span data-step-dot="6" class="h-1.5 w-4 rounded-full bg-ink-700"></span>
+        </div>
+      </div>
+
+      <!-- Step 1: identity -->
+      <div id="step-1" class="space-y-4">
+        <h2 class="font-display text-2xl text-white">Your name</h2>
+        <p class="text-sm text-mist/60">
+          Choose one: type a <span class="text-mist">real name</span>, type an <span class="text-mist">alias</span>, or tap <span class="text-mist">Suggest aliases</span> and pick one. A blank name isn’t allowed — we’ll assign a random alias if you continue without one.
+        </p>
+        <p id="real-name-hint" class="hidden text-xs text-mist/45">
+          Real names: at least 3 letters, dashes/spaces OK — no numbers or underscores.
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-identity="alias" class="identity-btn rounded-2xl border border-white/10 bg-ink-800 px-3 py-4 text-sm font-medium text-mist/70">[Alias]</button>
+          <button type="button" data-identity="real" class="identity-btn rounded-2xl border border-peel-500 bg-peel-500/15 px-3 py-4 text-sm font-medium text-peel-400">[Real Name]</button>
+        </div>
+        <label class="block space-y-1.5">
+          <span class="text-xs uppercase tracking-wide text-mist/50">Display name</span>
+          <input id="display_name" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2" placeholder="Real name or alias" />
+        </label>
+        <button type="button" id="suggest-aliases" class="text-sm font-medium text-peel-400 underline-offset-2 hover:underline">Suggest aliases</button>
+        <div id="alias-suggestions" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Step 2: The basics -->
+      <div id="step-2" class="hidden space-y-5">
+        <div>
+          <h2 class="font-display text-2xl text-white">The basics</h2>
+          <p class="mt-1 text-sm text-mist/60">Where you’re from, and who you’re open to meeting.</p>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">City</p>
+          <div id="city-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <label class="block space-y-1.5">
+          <span class="text-xs uppercase tracking-wide text-mist/50">Age</span>
+          <input id="age" type="number" min="18" max="50" inputmode="numeric"
+            class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2"
+            placeholder="18+" />
+        </label>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">I am</p>
+          <div id="gender-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Family / Cultural Heritage</p>
+          <p class="text-xs text-mist/50">Only used for private matching filters—never shown on your profile.</p>
+          <div id="religious-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <label id="same-background-only-wrap" class="flex items-center gap-3 rounded-2xl border border-white/10 bg-ink-800/60 p-4 cursor-pointer">
+          <input id="same-background-only" type="checkbox" class="h-5 w-5 rounded accent-peel-500 cursor-pointer" />
+          <span class="text-xs font-medium text-mist/80">Only show people from the same family heritage</span>
+        </label>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Looking for</p>
+          <div id="looking-grid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+        <div class="space-y-3 rounded-2xl border border-white/10 bg-ink-800/60 p-4">
+          <div class="flex items-center justify-between gap-3">
+            <p class="text-xs uppercase tracking-wide text-mist/50">Age Preference</p>
+            <span id="looking-age-label" class="rounded-full bg-peel-500/15 px-2.5 py-0.5 text-xs font-semibold text-peel-400">Age: 18 – 60</span>
+          </div>
+          <div class="dual-range-container my-1">
+            <div class="dual-range-track"></div>
+            <div id="looking-age-fill" class="dual-range-fill" style="left: 0%; right: 0%;"></div>
+            <input id="looking-age-min" type="range" min="18" max="60" value="18" step="1" class="dual-range-input z-10" />
+            <input id="looking-age-max" type="range" min="18" max="60" value="60" step="1" class="dual-range-input z-20" />
+          </div>
+          <p class="text-xs text-mist/40">Who you’re open to meeting (18–60).</p>
+        </div>
+      </div>
+
+      <!-- Step 3: About you -->
+      <div id="step-3" class="hidden space-y-5">
+        <div>
+          <h2 class="font-display text-2xl text-white">About you</h2>
+          <p class="mt-1 text-sm text-mist/60">Optional — skip anything that feels like too much.</p>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Intent <span class="normal-case text-mist/35">(pick any)</span></p>
+          <div id="intent-grid" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Smoking</p>
+          <div id="smoker-grid" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Drinking</p>
+          <div id="drinker-grid" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Pets</p>
+          <div id="pets-grid" class="flex flex-wrap gap-2"></div>
+        </div>
+        <label class="block space-y-1.5">
+          <span class="text-xs uppercase tracking-wide text-mist/50">Bio</span>
+          <textarea id="bio" maxlength="500" rows="3"
+            class="w-full resize-none rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2"
+            placeholder="A little about you"></textarea>
+        </label>
+        <div class="space-y-2">
+          <p class="text-xs uppercase tracking-wide text-mist/50">Favorite songs <span class="normal-case text-mist/35">(up to 3 titles for now)</span></p>
+          <input id="song-1" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2" placeholder="Song 1" />
+          <input id="song-2" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2" placeholder="Song 2" />
+          <input id="song-3" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2" placeholder="Song 3" />
+        </div>
+      </div>
+
+      <!-- Step 4: Interests -->
+      <div id="step-4" class="hidden space-y-4">
+        <div>
+          <h2 class="font-display text-2xl text-white">Interests</h2>
+          <p class="mt-1 text-sm text-mist/60">Pick <span id="interests-range-label">up to 20</span>. Search to narrow the list.</p>
+        </div>
+        <input id="interests-search" type="search" autocomplete="off"
+          class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 outline-none ring-peel-500/40 focus:ring-2"
+          placeholder="Search interests…" />
+        <p id="interests-count" class="text-xs text-mist/50">0 selected</p>
+        <div id="interests-grid" class="flex max-h-[42vh] flex-wrap gap-2 overflow-y-auto pb-1"></div>
+      </div>
+
+      <!-- Step 5: Personal photos -->
+      <div id="step-5" class="hidden space-y-4">
+        <div>
+          <h2 class="font-display text-2xl text-white">Personal photos</h2>
+          <p class="mt-1 text-sm text-mist/60">
+            Optional face/personal pics. Hidden from the public by default — only people you unlock can see them.
+          </p>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center gap-2">
+            <p class="text-xs uppercase tracking-wide text-mist/50">Personal Photo Visibility</p>
+            <button type="button" class="visibility-info-btn flex h-5 w-5 items-center justify-center rounded-full bg-ink-700 text-[11px] font-semibold text-peel-400 hover:bg-ink-600 cursor-pointer" aria-label="Visibility mode info">ⓘ</button>
+          </div>
+          <div class="personal-visibility-grid grid grid-cols-3 gap-2"></div>
+          <p class="text-xs text-mist/40">Default Blurred. Controls how personal photos render for viewers.</p>
+        </div>
+        <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-peel-400">
+          Add personal photo
+          <input id="upload-personal-onboarding" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+        <div id="onboarding-personal-grid" class="grid grid-cols-2 gap-2"></div>
+        <button type="button" id="skip-personal" class="text-sm text-mist/50 underline-offset-2 hover:underline">Skip for now</button>
+      </div>
+
+      <!-- Step 6: Profile photos -->
+      <div id="step-6" class="hidden space-y-4">
+        <div>
+          <h2 class="font-display text-2xl text-white">Profile photos</h2>
+          <p class="mt-1 text-sm text-mist/60">
+            At least one vibe/aesthetic photo for your profile. Upload your own or pick a Clementine stock image.
+          </p>
+        </div>
+        <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-peel-400">
+          Upload photo
+          <input id="upload-personality-onboarding" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+        <div id="onboarding-personality-grid" class="grid grid-cols-2 gap-2"></div>
+        <div>
+          <p class="mb-2 text-xs uppercase tracking-wide text-mist/50">Or pick a stock vibe</p>
+          <div id="stock-grid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button type="button" id="cancel-btn" class="flex-1 rounded-2xl border border-white/10 px-4 py-3 text-sm font-medium text-mist/70">Cancel</button>
+        <button type="button" id="back-btn" class="hidden flex-1 rounded-2xl border border-white/10 px-4 py-3 text-sm font-medium">Back</button>
+        <button type="button" id="next-btn" class="flex-1 rounded-2xl bg-peel-500 px-4 py-3 font-semibold text-ink-950">Continue</button>
+      </div>
+    </section>
+
+    <!-- Main Application Views (Discover, Matches, Me) -->
+    <section id="view-profile" class="hidden fade-in space-y-4">
+      <!-- Discover View (Non-Scrollable Viewport) -->
+      <div id="tab-discover" class="relative flex flex-col justify-between overflow-hidden h-[calc(100dvh-8.5rem)] max-h-[calc(100dvh-8.5rem)] space-y-3">
+        <div class="flex items-center justify-between shrink-0">
+          <h2 class="font-display text-xl text-white">Discover</h2>
+        </div>
+        <div id="discover-empty" class="hidden absolute inset-x-0 top-1/2 -translate-y-1/2 rounded-3xl border border-white/10 bg-ink-800/70 p-6 text-center text-sm text-mist/60">
+          No more profiles right now. Check back later.
+        </div>
+        <div id="discover-stage" class="relative flex-1 min-h-0 flex flex-col justify-center">
+          <div id="swipe-up-next" class="swipe-up-next hidden absolute inset-x-0 top-1 z-0 overflow-hidden rounded-3xl border border-white/10 bg-ink-800/90 shadow-glow">
+            <div class="h-64 bg-ink-900">
+              <img id="swipe-next-img" alt="" class="h-full w-full object-cover" />
+            </div>
+            <div class="p-3 text-sm text-mist/60"><span id="swipe-next-name">Next person…</span></div>
+          </div>
+          <div id="swipe-card" class="swipe-card relative cursor-pointer overflow-hidden rounded-3xl border border-white/10 bg-ink-800 shadow-glow flex flex-col max-h-full">
+            <div id="swipe-photo" class="relative h-60 shrink-0 bg-ink-900 overflow-hidden">
+              <img id="swipe-photo-img" alt="" class="h-full w-full object-cover" />
+              <div id="swipe-photo-lock-badge" class="hidden absolute top-3 right-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-xs shadow-md">🔒</div>
+              <button type="button" id="swipe-photo-prev" class="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/50 px-2 py-1 text-sm text-white z-10">‹</button>
+              <button type="button" id="swipe-photo-next" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/50 px-2 py-1 text-sm text-white z-10">›</button>
+              <div id="stamp-like" class="swipe-stamp like">LIKE</div>
+              <div id="stamp-pass" class="swipe-stamp pass">PASS</div>
+            </div>
+            <div class="space-y-3 p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="font-display text-xl text-white"><span id="swipe-name">—</span> <span id="swipe-age" class="text-base text-mist/70"></span></p>
+                </div>
+                <div class="flex flex-wrap justify-end gap-1.5">
+                  <span id="swipe-likes-you" class="hidden rounded-full bg-violet-500/20 px-2.5 py-1 text-xs font-medium text-violet-200">💜 Likes you</span>
+                  <span id="swipe-alias-badge" class="rounded-full bg-peel-500/15 px-2.5 py-1 text-xs font-medium text-peel-400">[Alias]</span>
+                </div>
+              </div>
+              <div id="swipe-intents" class="flex flex-wrap gap-1.5"></div>
+              <div id="swipe-interests" class="flex flex-wrap gap-1.5"></div>
+              <p class="text-[11px] text-peel-400/80 pt-1 font-medium text-center">Tap card for full profile ↗</p>
+            </div>
+          </div>
+        </div>
+        <div id="swipe-actions" class="hidden flex items-center justify-center gap-6 shrink-0 pt-2 pb-4">
+          <button type="button" id="btn-pass" class="flex h-14 w-14 items-center justify-center rounded-full border border-red-400/40 bg-ink-800 text-2xl text-red-300 shadow-lg">✕</button>
+          <button type="button" id="btn-like" class="flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/40 bg-ink-800 text-2xl text-emerald-300 shadow-lg">♥</button>
+        </div>
+      </div>
+
+      <!-- Matches View (Clean List) -->
+      <div id="tab-matches" class="hidden space-y-4">
+        <h2 class="font-display text-xl text-white">Matches</h2>
+        <ul id="matches-list" class="space-y-3"></ul>
+        <p id="matches-empty" class="hidden text-sm text-mist/50">No matches yet — keep discovering.</p>
+      </div>
+
+      <!-- Me Profile View -->
+      <div id="tab-me" class="hidden space-y-5">
+        <div class="rounded-3xl border border-white/10 bg-ink-800/80 p-5 shadow-glow">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="font-display text-2xl text-white" id="card-name">—</p>
+              <p class="mt-1 text-sm text-mist/50" id="card-username">@</p>
+            </div>
+            <div class="flex flex-col items-end gap-2">
+              <span id="card-alias-badge" class="rounded-full bg-peel-500/15 px-2.5 py-1 text-xs font-medium text-peel-400">[Alias]</span>
+              <button type="button" id="open-edit-profile-btn" class="rounded-full border border-peel-500/40 bg-peel-500/10 px-3 py-1 text-xs font-semibold text-peel-400 hover:bg-peel-500/20 transition cursor-pointer">
+                ✏️ Edit Profile
+              </button>
+            </div>
+          </div>
+          <div id="card-badges" class="mt-4 flex flex-wrap gap-2"></div>
+          <p id="card-bio" class="mt-4 text-sm leading-relaxed text-mist/70"></p>
+        </div>
+
+        <div class="space-y-4 rounded-3xl border border-white/10 bg-ink-800/60 p-4">
+          <div>
+            <h3 class="text-sm font-medium text-white">Photo Manager</h3>
+            <p class="mt-1 text-xs text-mist/50">EXIF is stripped in-browser before upload. Max 4 per tier.</p>
+          </div>
+          <div class="space-y-2 border-b border-white/10 pb-4">
+            <div class="flex items-center gap-2">
+              <p class="text-xs uppercase tracking-wide text-mist/50">Personal Photo Visibility</p>
+              <button type="button" id="visibility-info-btn" class="flex h-5 w-5 items-center justify-center rounded-full bg-ink-700 text-[11px] font-semibold text-peel-400 hover:bg-ink-600 cursor-pointer" aria-label="Visibility mode info">ⓘ</button>
+            </div>
+            <div id="personal-visibility-grid" class="grid grid-cols-3 gap-2"></div>
+            <p class="text-xs text-mist/40">Default Blurred. Controls how personal photos render for viewers.</p>
+          </div>
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <p class="text-xs uppercase tracking-wide text-mist/50">Profile photos</p>
+              <label class="cursor-pointer text-xs font-medium text-peel-400">
+                Add
+                <input id="upload-public" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+            <div id="public-photo-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <p class="text-xs uppercase tracking-wide text-mist/50">Personal photos</p>
+              <label class="cursor-pointer text-xs font-medium text-peel-400">
+                Add
+                <input id="upload-match-wall" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+            <div id="match-wall-photo-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+        </div>
+
+        <button type="button" id="logout-btn" class="w-full rounded-2xl border border-white/10 px-4 py-3 text-sm text-mist/70">Log out</button>
+        <a id="contact-support-btn" href="https://www.reddit.com/user/clementine_app/" target="_blank" rel="noopener noreferrer" class="block w-full text-center rounded-2xl border border-white/10 px-4 py-3 text-sm text-mist/70 hover:bg-white/5 hover:text-white transition">Contact support</a>
+        <button type="button" id="invite-codes-btn" class="w-full text-sm text-mist/50 underline-offset-2 hover:text-peel-400 hover:underline">View invite codes</button>
+
+        <div class="rounded-3xl border border-red-500/20 bg-red-950/20 p-4 space-y-3 mb-6">
+          <div class="space-y-1">
+            <p class="text-xs font-semibold uppercase tracking-wide text-red-400">Danger Zone</p>
+            <p class="text-xs text-mist/50">Permanently delete your account and all associated data.</p>
+          </div>
+          <button type="button" id="open-delete-account-btn" class="w-full rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-300 hover:bg-red-500/20 transition">
+            Delete Account
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav id="bottom-nav" class="fixed bottom-0 inset-x-0 z-40 hidden border-t border-white/10 bg-ink-900/95 backdrop-blur-md px-4 py-2.5 shadow-glow">
+      <div class="mx-auto flex w-full max-w-md items-center justify-around">
+        <button type="button" data-app-tab="discover" class="app-tab relative py-1 text-sm font-semibold text-peel-400 after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-peel-400 after:opacity-0 hover:text-peel-400">
+          Discover
+        </button>
+        <button type="button" data-app-tab="matches" class="app-tab relative py-1 text-sm font-medium text-mist/60 hover:text-white after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-peel-400 after:opacity-0">
+          <span class="inline-flex items-center gap-1.5">Matches<span id="matches-notification" class="hidden h-2 w-2 rounded-full bg-red-400" aria-label="New matches"></span></span>
+        </button>
+        <button type="button" data-app-tab="me" class="app-tab relative py-1 text-sm font-medium text-mist/60 hover:text-white after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-peel-400 after:opacity-0">
+          Me
+        </button>
+      </div>
+    </nav>
+
+    <!-- Unified Profile Detail Sheet -->
+    <div id="profile-detail-sheet" class="fixed inset-0 z-50 hidden bg-ink-950 overflow-y-auto p-5 pb-28 fade-in">
+      <div class="mx-auto max-w-md space-y-6">
+        <div class="flex items-center justify-between border-b border-white/10 pb-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="sheet-name" class="font-display text-2xl text-white">—</h2>
+              <span id="sheet-alias-badge" class="rounded-full bg-peel-500/15 px-2.5 py-0.5 text-xs font-medium text-peel-400">[Alias]</span>
+            </div>
+            <p id="sheet-username" class="text-xs text-mist/50">@</p>
+          </div>
+          <button type="button" id="sheet-close-btn" class="rounded-full bg-ink-800 p-2 text-mist hover:text-white">✕</button>
+        </div>
+
+        <div id="sheet-match-banner" class="hidden rounded-2xl border border-peel-500/30 bg-peel-500/10 p-4 text-xs leading-relaxed text-peel-300">
+        </div>
+
+        <div class="space-y-3">
+          <h3 class="text-xs uppercase tracking-wide text-mist/50">Public Photos</h3>
+          <div id="sheet-public-photos" class="grid grid-cols-2 gap-2"></div>
+          <p class="text-xs uppercase tracking-wide text-mist/50 pt-2">Match-Wall Photos</p>
+          <div id="sheet-match-wall-photos" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wide text-mist/50">Identity & Basics</h3>
+          <div id="sheet-badges" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div id="sheet-lifestyle-wrapper" class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wide text-mist/50">Lifestyle</h3>
+          <div id="sheet-lifestyle" class="flex flex-wrap gap-2 text-xs text-mist/70"></div>
+        </div>
+
+        <div id="sheet-songs-wrapper" class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wide text-mist/50">Top 3 Songs</h3>
+          <div id="sheet-songs" class="text-sm font-mono text-mist/80"></div>
+        </div>
+
+        <div id="sheet-interests-wrapper" class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wide text-mist/50">Interests</h3>
+          <div id="sheet-interests" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div id="sheet-bio-wrapper" class="space-y-2">
+          <h3 class="text-xs uppercase tracking-wide text-mist/50">Bio</h3>
+          <p id="sheet-bio" class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 text-sm leading-relaxed text-mist/80"></p>
+        </div>
+
+        <div class="pt-4">
+          <div id="sheet-match-actions" class="hidden flex flex-col gap-3">
+            <button type="button" id="sheet-message-btn" class="w-full rounded-2xl bg-peel-500 px-4 py-3.5 font-semibold text-ink-950 shadow-glow">
+              Message
+            </button>
+            <button type="button" id="sheet-consent-btn" class="w-full rounded-2xl bg-peel-500 px-4 py-3.5 font-semibold text-ink-950 shadow-glow">
+              Grant Photo Access
+            </button>
+            <button type="button" id="sheet-nuke-btn" class="w-full rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300 hover:bg-red-500/20">
+              Unmatch & Block
+            </button>
+          </div>
+
+          <div id="sheet-discover-actions" class="hidden flex items-center justify-center gap-6">
+            <button type="button" id="sheet-pass-btn" class="flex h-14 w-14 items-center justify-center rounded-full border border-red-400/40 bg-ink-800 text-2xl text-red-300 shadow-lg">✕</button>
+            <button type="button" id="sheet-like-btn" class="flex h-14 w-14 items-center justify-center rounded-full border border-emerald-400/40 bg-ink-800 text-2xl text-emerald-300 shadow-lg">♥</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="chat-view" class="fixed inset-0 z-[60] hidden flex-col bg-ink-950">
+      <header class="flex shrink-0 items-center gap-3 border-b border-white/10 bg-ink-900 px-4 py-3">
+        <button type="button" id="chat-back-btn" class="rounded-full bg-ink-800 px-3 py-1.5 text-sm text-mist">Back</button>
+        <button type="button" id="chat-avatar-btn" class="flex h-10 w-10 shrink-0 cursor-pointer overflow-hidden rounded-full border border-white/10 bg-ink-800 shadow-sm" aria-label="Open profile">
+          <img id="chat-partner-avatar" class="h-full w-full object-cover" alt="" />
+        </button>
+        <div class="min-w-0 flex-1 cursor-pointer" id="chat-header-info">
+          <p id="chat-partner-name" class="truncate font-medium text-white">Match</p>
+        </div>
+      </header>
+      <div id="chat-feed" class="flex-1 overflow-y-auto px-4 py-5" aria-live="polite"></div>
+      <form id="chat-form" class="flex shrink-0 gap-2 border-t border-white/10 bg-ink-900 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <input id="chat-input" maxlength="1000" autocomplete="off" enterkeyhint="send" autocapitalize="sentences" placeholder="Write a message…" class="min-w-0 flex-1 rounded-2xl border border-white/10 bg-ink-800 px-4 py-3 text-base text-white outline-none placeholder:text-mist/40 focus:border-peel-500" />
+        <button type="submit" id="chat-send-btn" class="rounded-2xl bg-peel-500 px-4 py-3 text-sm font-semibold text-ink-950">Send</button>
+      </form>
+    </section>
+
+    <!-- Match-Wall viewer modal with watermark -->
+    <div id="photo-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+      <div class="relative w-full max-w-md overflow-hidden rounded-3xl bg-ink-900">
+        <div class="flex items-center justify-between border-b border-white/10 bg-ink-800 px-4 py-3">
+          <span id="photo-modal-title" class="text-xs font-medium text-mist/70">Photo Viewer</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="photo-modal-block-btn" class="hidden rounded-full border border-red-500/40 bg-red-500/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/20">Unmatch & Block</button>
+            <button type="button" id="photo-modal-close" class="rounded-full bg-black/50 px-3 py-1 text-sm text-white">Close</button>
+          </div>
+        </div>
+        <div class="relative">
+          <img id="photo-modal-img" alt="Match-Wall photo" class="max-h-[75vh] w-full object-contain" />
+          <div id="photo-modal-watermark" class="watermark-layer" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="its-a-match-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-5">
+      <div class="w-full max-w-sm rounded-3xl border border-peel-500/30 bg-ink-900 p-6 text-center shadow-glow">
+        <p class="font-display text-3xl text-peel-400">It’s a Match!</p>
+        <p id="match-modal-text" class="mt-3 text-sm text-mist/70">You both liked each other.</p>
+        <button type="button" id="match-modal-close" class="mt-6 w-full rounded-2xl bg-peel-500 px-4 py-3 font-semibold text-ink-950">Nice</button>
+      </div>
+    </div>
+
+    <!-- Visibility Mode Info Modal -->
+    <div id="visibility-info-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 p-4">
+      <div class="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-5 shadow-glow space-y-4">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <h3 class="font-display text-lg text-white">Photo Visibility Modes</h3>
+          <button type="button" id="visibility-info-close" class="rounded-full bg-ink-800 p-1.5 text-mist hover:text-white">✕</button>
+        </div>
+        <div class="space-y-3 text-xs leading-relaxed">
+          <div class="space-y-1">
+            <p class="font-semibold text-peel-400">🌐 Public</p>
+            <p class="text-mist/70">Your personal photos are visible to everyone on your profile. They render first before vibe photos.</p>
+          </div>
+          <div class="space-y-1">
+            <p class="font-semibold text-emerald-400">🤝 Matches Only</p>
+            <p class="text-mist/70">Only people you have matched with can see your personal photos. Hidden during discovery feed browsing.</p>
+          </div>
+          <div class="space-y-1">
+            <p class="font-semibold text-amber-300">🔒 Blurred (Default)</p>
+            <p class="text-mist/70">Photos appear blurred at the end of your carousel. Unblurs with watermark only when you explicitly grant photo access to a match.</p>
+          </div>
+        </div>
+        <button type="button" id="visibility-info-ok" class="w-full rounded-2xl bg-peel-500 px-4 py-2.5 font-semibold text-ink-950">Got it</button>
+      </div>
+    </div>
+
+    <div id="invite-codes-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 p-4">
+      <div class="w-full max-w-sm rounded-3xl border border-white/10 bg-ink-900 p-5 shadow-glow">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <div>
+            <h3 class="font-display text-lg text-white">Your invite codes</h3>
+            <p class="mt-1 text-xs text-mist/50">Three single-use codes. Share carefully.</p>
+          </div>
+          <button type="button" id="invite-codes-close" class="rounded-full bg-ink-800 p-1.5 text-mist hover:text-white" aria-label="Close invite codes">✕</button>
+        </div>
+        <ul id="invite-list" class="mt-4 space-y-2"></ul>
+      </div>
+    </div>
+
+    <div id="delete-account-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/80 p-4">
+      <div class="w-full max-w-sm rounded-3xl border border-red-500/30 bg-ink-900 p-5 shadow-glow space-y-4">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <h3 class="font-display text-lg font-semibold text-red-400">Delete Account</h3>
+          <button type="button" id="delete-account-close" class="rounded-full bg-ink-800 p-1.5 text-mist hover:text-white" aria-label="Close modal">✕</button>
+        </div>
+        <div class="space-y-2 text-xs leading-relaxed text-mist/70">
+          <p class="font-semibold text-red-300">⚠️ Warning: Permanent & Irreversible</p>
+          <p>Deleting your account will permanently wipe your profile, photos, matches, messages, swipes, and all account data. This action cannot be undone.</p>
+        </div>
+        <form id="delete-account-form" class="space-y-3">
+          <div id="delete-account-error" class="hidden rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"></div>
+          <label class="block space-y-1.5">
+            <span class="text-xs uppercase tracking-wide text-mist/50">Confirm Password</span>
+            <input id="delete-account-password" type="password" required autocomplete="current-password"
+              class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-2.5 text-sm text-white outline-none focus:border-red-500/60"
+              placeholder="Enter your current password" />
+          </label>
+          <div class="flex gap-2 pt-1">
+            <button type="button" id="delete-account-cancel" class="flex-1 rounded-2xl border border-white/10 px-4 py-2.5 text-xs font-medium text-mist/70 hover:bg-white/5">
+              Cancel
+            </button>
+            <button type="submit" id="delete-account-confirm-btn" class="flex-1 rounded-2xl bg-red-600 px-4 py-2.5 text-xs font-semibold text-white shadow-glow hover:bg-red-500">
+              Permanently Delete
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- About the App Modal / Sheet -->
+    <div id="about-app-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/85 p-4 fade-in overflow-y-auto">
+      <div class="w-full max-w-md my-auto rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-glow space-y-5 max-h-[88dvh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-white/10 pb-4">
+          <div class="flex items-center gap-2.5">
+            <img src="/logo.png" alt="" class="h-7 w-7 rounded-xl object-cover" />
+            <h3 class="font-display text-xl font-semibold text-white">About Clementine</h3>
+          </div>
+          <button type="button" id="about-app-close" class="rounded-full bg-ink-800 p-2 text-mist hover:text-white" aria-label="Close">✕</button>
+        </div>
+
+        <div class="space-y-3.5 text-xs leading-relaxed text-mist/80">
+          <div class="space-y-1 rounded-2xl border border-white/5 bg-ink-800/50 p-3.5">
+            <p class="font-semibold text-peel-400 text-sm">💡 What It Is</p>
+            <p class="text-mist/70">A lightweight, privacy-first web app (PWA) built for meeting people in our community in Jordan for dating or genuine connections.</p>
+          </div>
+
+          <div class="space-y-1 rounded-2xl border border-white/5 bg-ink-800/50 p-3.5">
+            <p class="font-semibold text-peel-400 text-sm">🛡️ Privacy & Anonymity</p>
+            <p class="text-mist/70">No phone number, real name, or social media linking required; no app store download or icon footprint unless you choose to add it to your home screen.</p>
+          </div>
+
+          <div class="space-y-1 rounded-2xl border border-white/5 bg-ink-800/50 p-3.5">
+            <p class="font-semibold text-peel-400 text-sm">🔒 Safety Controls</p>
+            <p class="text-mist/70">3-tier photo visibility (Public, Matches-Only, Blurred), one-tap Ghost Mode to hide from discovery, instant Nuke-Block to erase mutual history, and permanent self-service account deletion anytime.</p>
+          </div>
+
+          <div class="space-y-1 rounded-2xl border border-white/5 bg-ink-800/50 p-3.5">
+            <p class="font-semibold text-peel-400 text-sm">✨ No Public Labels</p>
+            <p class="text-mist/70">No public belief tags on profiles—cultural/family background is kept strictly private and used only as an optional compatibility filter.</p>
+          </div>
+
+          <div class="space-y-1 rounded-2xl border border-white/5 bg-ink-800/50 p-3.5">
+            <p class="font-semibold text-peel-400 text-sm">🌱 Early Stage</p>
+            <p class="text-mist/70">The app is in early development and actively evolving based on community feedback.</p>
+          </div>
+        </div>
+
+        <button type="button" id="about-app-ok" class="w-full rounded-2xl bg-peel-500 px-4 py-3 font-semibold text-ink-950 shadow-glow hover:bg-peel-400 transition">
+          Got It
+        </button>
+      </div>
+    </div>
+
+    <!-- Edit Profile Modal / Sheet -->
+    <div id="edit-profile-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-black/85 p-4 fade-in overflow-y-auto">
+      <div class="w-full max-w-md my-auto rounded-3xl border border-white/10 bg-ink-900 p-5 shadow-glow space-y-5 max-h-[90dvh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+          <h3 class="font-display text-xl font-semibold text-white">Edit Profile</h3>
+          <button type="button" id="edit-profile-close" class="rounded-full bg-ink-800 p-2 text-mist hover:text-white" aria-label="Close">✕</button>
+        </div>
+
+        <form id="edit-profile-form" class="space-y-4">
+          <div id="edit-profile-error" class="hidden rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200"></div>
+
+          <!-- Identity -->
+          <div class="space-y-2">
+            <p class="text-xs uppercase tracking-wide text-mist/50">Identity</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-edit-identity="alias" class="edit-identity-btn rounded-2xl border border-white/10 bg-ink-800 px-3 py-3 text-xs font-medium text-mist/70">[Alias]</button>
+              <button type="button" data-edit-identity="real" class="edit-identity-btn rounded-2xl border border-peel-500 bg-peel-500/15 px-3 py-3 text-xs font-medium text-peel-400">[Real Name]</button>
+            </div>
+            <label class="block space-y-1">
+              <span class="text-xs text-mist/50">Display name</span>
+              <input id="edit_display_name" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-4 py-2.5 text-sm text-white outline-none focus:border-peel-500" placeholder="Display name" />
+            </label>
+          </div>
+
+          <!-- Basics -->
+          <div class="space-y-3 border-t border-white/10 pt-3">
+            <p class="text-xs uppercase tracking-wide text-mist/50">Basics</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block space-y-1">
+                <span class="text-xs text-mist/50">City</span>
+                <select id="edit_city" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2.5 text-xs outline-none focus:border-peel-500 text-mist">
+                  <option value="Amman">Amman</option>
+                  <option value="Irbid">Irbid</option>
+                  <option value="Zarqa">Zarqa</option>
+                  <option value="Jerash">Jerash</option>
+                  <option value="Aqaba">Aqaba</option>
+                  <option value="Madaba">Madaba</option>
+                  <option value="Salt">Salt</option>
+                  <option value="Karak">Karak</option>
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-mist/50">Age</span>
+                <input id="edit_age" type="number" min="18" max="50" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2.5 text-xs outline-none focus:border-peel-500 text-mist" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block space-y-1">
+                <span class="text-xs text-mist/50">Gender</span>
+                <select id="edit_gender" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2.5 text-xs outline-none focus:border-peel-500 text-mist">
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                </select>
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-mist/50">Looking for</span>
+                <select id="edit_looking_for" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2.5 text-xs outline-none focus:border-peel-500 text-mist">
+                  <option value="male">Men</option>
+                  <option value="female">Women</option>
+                  <option value="both">Both</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- Cultural / Family Filter Metadata -->
+          <div class="space-y-2 border-t border-white/10 pt-3">
+            <p class="text-xs uppercase tracking-wide text-mist/50">Family / Cultural Heritage</p>
+            <p class="text-xs text-mist/40">Private matching filter metadata—never displayed on profile.</p>
+            <select id="edit_religious_background" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2.5 text-xs outline-none focus:border-peel-500 text-mist">
+              <option value="muslim_heritage">Muslim heritage</option>
+              <option value="christian_heritage">Christian heritage</option>
+              <option value="other_heritage">Other / Mixed</option>
+              <option value="prefer_not_to_say">Prefer not to say</option>
+            </select>
+            <label id="edit_same_background_wrap" class="flex items-center gap-2 pt-1 cursor-pointer">
+              <input id="edit_same_background_only" type="checkbox" class="h-4 w-4 rounded accent-peel-500" />
+              <span class="text-xs text-mist/70">Only show people from same family heritage</span>
+            </label>
+          </div>
+
+          <!-- Bio & Songs -->
+          <div class="space-y-2 border-t border-white/10 pt-3">
+            <label class="block space-y-1">
+              <span class="text-xs uppercase tracking-wide text-mist/50">Bio</span>
+              <textarea id="edit_bio" rows="3" maxlength="500" class="w-full resize-none rounded-2xl border border-white/10 bg-ink-800 px-4 py-2.5 text-sm text-white outline-none focus:border-peel-500" placeholder="Tell people about yourself…"></textarea>
+            </label>
+            <p class="text-xs uppercase tracking-wide text-mist/50 pt-1">Favorite songs (up to 3)</p>
+            <input id="edit_song_1" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2 text-xs text-white outline-none focus:border-peel-500" placeholder="Song 1" />
+            <input id="edit_song_2" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2 text-xs text-white outline-none focus:border-peel-500" placeholder="Song 2" />
+            <input id="edit_song_3" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2 text-xs text-white outline-none focus:border-peel-500" placeholder="Song 3" />
+          </div>
+
+          <!-- Lifestyle -->
+          <div class="space-y-2 border-t border-white/10 pt-3">
+            <p class="text-xs uppercase tracking-wide text-mist/50">Lifestyle & Habits</p>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block space-y-1">
+                <span class="text-xs text-mist/50">Smoking</span>
+                <select id="edit_smoker" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2 text-xs outline-none focus:border-peel-500 text-mist">
+                  <option value="">None selected</option>
+                  <option value="never">Never</option>
+                  <option value="vape_only">Vape only</option>
+                  <option value="socially">Socially</option>
+                  <option value="regularly">Regularly</option>
+                  <option value="heavily">Heavily</option>
+                </select>
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-mist/50">Drinking</span>
+                <select id="edit_drinker" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2 text-xs outline-none focus:border-peel-500 text-mist">
+                  <option value="">None selected</option>
+                  <option value="never">Never</option>
+                  <option value="rarely">Rarely</option>
+                  <option value="social">Social / events</option>
+                  <option value="weekends">Weekends</option>
+                  <option value="often">Often</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- Interests -->
+          <div class="space-y-2 border-t border-white/10 pt-3">
+            <div class="flex items-center justify-between">
+              <p class="text-xs uppercase tracking-wide text-mist/50">Interests</p>
+              <span id="edit_interests_count" class="text-xs text-peel-400">0 selected</span>
+            </div>
+            <input id="edit_interests_search" type="search" autocomplete="off" class="w-full rounded-2xl border border-white/10 bg-ink-800 px-3 py-2 text-xs text-white outline-none focus:border-peel-500" placeholder="Search interests to add/remove…" />
+            <div id="edit_interests_grid" class="flex max-h-[25vh] flex-wrap gap-1.5 overflow-y-auto pb-1 pt-1"></div>
+          </div>
+
+          <div class="flex gap-2 pt-3 border-t border-white/10">
+            <button type="button" id="edit-profile-cancel" class="flex-1 rounded-2xl border border-white/10 px-4 py-3 text-sm font-medium text-mist/70 hover:bg-white/5">Cancel</button>
+            <button type="submit" id="edit-profile-submit" class="flex-1 rounded-2xl bg-peel-500 px-4 py-3 font-semibold text-ink-950 shadow-glow hover:bg-peel-400">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/constants.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/photos.js"></script>
+  <script src="/js/discover-matches.js"></script>
+  <script src="/js/auth-onboarding.js"></script>
+  <script src="/chat.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/chat.js"></script>
+</body>
+</html>

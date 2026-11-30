@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Clementine Control</title>
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: "#0c0b0a", 900: "#12100e", 800: "#1c1916", 700: "#2a2521" },
+            peel: { 400: "#ffb35c", 500: "#f08c2e", 600: "#d96f14" },
+            mist: "#d8d0c6",
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="min-h-screen bg-ink-950 font-sans text-mist antialiased">
+  <!-- Login gate -->
+  <section id="login-view" class="hidden min-h-screen items-center justify-center p-6">
+    <form id="login-form" class="w-full max-w-sm space-y-4 rounded-2xl border border-white/10 bg-ink-900 p-6">
+      <h1 class="text-xl font-semibold text-peel-400">Clementine Control</h1>
+      <input id="login-username" autocomplete="username" placeholder="Username" required
+        class="w-full rounded-lg border border-white/10 bg-ink-800 px-3 py-2.5 outline-none focus:ring-2 focus:ring-peel-500/40" />
+      <input id="login-password" type="password" autocomplete="current-password" placeholder="Password" required
+        class="w-full rounded-lg border border-white/10 bg-ink-800 px-3 py-2.5 outline-none focus:ring-2 focus:ring-peel-500/40" />
+      <p id="login-error" class="hidden text-sm text-red-400"></p>
+      <button class="w-full rounded-lg bg-peel-500 px-4 py-2.5 font-semibold text-ink-950 hover:bg-peel-400 disabled:opacity-50">Sign in</button>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <main id="dash-view" class="mx-auto hidden max-w-6xl p-6">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <h1 class="text-2xl font-semibold text-peel-400">Clementine Control</h1>
+        <span id="user-count" class="rounded-full bg-ink-700 px-3 py-1 text-xs font-medium text-mist">0 users</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="refresh-btn" class="rounded-lg border border-white/10 bg-ink-800 px-3 py-2 text-sm hover:bg-ink-700">Refresh</button>
+        <button id="logout-btn" class="rounded-lg border border-white/10 bg-ink-800 px-3 py-2 text-sm hover:bg-ink-700">Logout</button>
+        <button id="wipe-btn" class="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500">Wipe Entire DB &amp; Storage</button>
+      </div>
+    </header>
+
+    <p id="dash-error" class="mb-4 hidden rounded-lg border border-red-500/40 bg-red-950/60 px-4 py-2 text-sm text-red-200"></p>
+
+    <input id="search" type="search" placeholder="Search username, display name or city…"
+      class="mb-4 w-full max-w-md rounded-lg border border-white/10 bg-ink-800 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-peel-500/40" />
+
+    <div class="overflow-x-auto rounded-2xl border border-white/10 bg-ink-900">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-white/10 text-xs uppercase tracking-wide text-mist/50">
+          <tr>
+            <th class="px-4 py-3">Username</th>
+            <th class="px-4 py-3">Display name</th>
+            <th class="px-4 py-3">Age</th>
+            <th class="px-4 py-3">City</th>
+            <th class="px-4 py-3">Gender</th>
+            <th class="px-4 py-3">Ghost mode</th>
+            <th class="px-4 py-3">Created</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="users-body" class="divide-y divide-white/5"></tbody>
+      </table>
+      <p id="empty" class="hidden px-4 py-8 text-center text-mist/50">No users found.</p>
+    </div>
+  </main>
+
+  <!-- Wipe modal -->
+  <div id="wipe-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-md space-y-4 rounded-2xl border border-red-500/40 bg-ink-900 p-6">
+      <h2 class="text-lg font-semibold text-red-400">Wipe entire database &amp; storage</h2>
+      <p class="text-sm text-mist/80">
+        This permanently deletes every user, profile, match, message, invite code and all stored photos. It cannot be undone.
+        Type <code class="rounded bg-ink-800 px-1.5 py-0.5 text-red-300">RESET CLEMENTINE</code> to confirm.
+      </p>
+      <input id="wipe-confirm" autocomplete="off" placeholder="RESET CLEMENTINE"
+        class="w-full rounded-lg border border-white/10 bg-ink-800 px-3 py-2.5 outline-none focus:ring-2 focus:ring-red-500/40" />
+      <p id="wipe-error" class="hidden text-sm text-red-400"></p>
+      <div class="flex justify-end gap-2">
+        <button id="wipe-cancel" class="rounded-lg border border-white/10 bg-ink-800 px-4 py-2 text-sm hover:bg-ink-700">Cancel</button>
+        <button id="wipe-run" disabled class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-40">Wipe everything</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Detail Inspector Modal -->
+  <div id="inspector-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 overflow-y-auto">
+    <div class="relative w-full max-w-3xl my-auto space-y-6 rounded-3xl border border-white/10 bg-ink-900 p-6 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <!-- Header -->
+      <div class="flex items-center justify-between border-b border-white/10 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 flex items-center justify-center rounded-2xl bg-peel-500/15 text-lg font-bold text-peel-400" id="inspect-avatar">?</div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="inspect-title" class="text-xl font-semibold text-white">—</h2>
+              <span id="inspect-alias-badge" class="rounded-full bg-peel-500/15 px-2.5 py-0.5 text-xs font-medium text-peel-400">[Alias]</span>
+            </div>
+            <p id="inspect-sub" class="text-xs text-mist/50">@ — ID: —</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="inspect-delete-btn" class="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20 transition">Delete User</button>
+          <button id="inspect-close-btn" class="rounded-full bg-ink-800 p-2 text-mist hover:text-white transition">✕</button>
+        </div>
+      </div>
+
+      <div id="inspect-loading" class="py-12 text-center text-sm text-mist/50">Loading account details…</div>
+      <div id="inspect-error" class="hidden rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-200"></div>
+
+      <div id="inspect-content" class="hidden space-y-6">
+        <!-- Account Status & Badges -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-3 space-y-1">
+            <p class="text-[10px] uppercase tracking-wide text-mist/50">Ghost Mode</p>
+            <p id="inspect-ghost-status" class="text-xs font-medium text-white">—</p>
+          </div>
+          <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-3 space-y-1">
+            <p class="text-[10px] uppercase tracking-wide text-mist/50">Banned Status</p>
+            <p id="inspect-banned-status" class="text-xs font-medium text-white">—</p>
+          </div>
+          <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-3 space-y-1">
+            <p class="text-[10px] uppercase tracking-wide text-mist/50">Invited By</p>
+            <p id="inspect-invited-by" class="text-xs font-mono text-mist/70 truncate">—</p>
+          </div>
+          <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-3 space-y-1">
+            <p class="text-[10px] uppercase tracking-wide text-mist/50">Account Created</p>
+            <p id="inspect-created-at" class="text-xs font-medium text-white">—</p>
+          </div>
+        </div>
+
+        <!-- Profile & Filter Preferences -->
+        <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 space-y-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-peel-400">Profile &amp; Preferences</h3>
+          <div id="inspect-profile-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <!-- Populated dynamically -->
+          </div>
+          <div class="pt-2">
+            <p class="text-[10px] uppercase tracking-wide text-mist/50 mb-1">Bio</p>
+            <p id="inspect-bio" class="rounded-xl border border-white/5 bg-ink-900/60 p-3 text-xs leading-relaxed text-mist/80"></p>
+          </div>
+          <div class="pt-1 space-y-2">
+            <div>
+              <p class="text-[10px] uppercase tracking-wide text-mist/50 mb-1">Intent Tags</p>
+              <div id="inspect-intents" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wide text-mist/50 mb-1">Interests</p>
+              <div id="inspect-interests" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wide text-mist/50 mb-1">Favorite Songs</p>
+              <div id="inspect-songs" class="text-xs font-mono text-mist/70"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Uploaded Photos -->
+        <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-peel-400">Uploaded Photos</h3>
+            <span id="inspect-photo-count" class="text-xs text-mist/50">0 photos</span>
+          </div>
+          <div id="inspect-photos-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Matches -->
+        <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-peel-400">Active Matches</h3>
+            <span id="inspect-matches-count" class="text-xs text-mist/50">0 matches</span>
+          </div>
+          <div id="inspect-matches-list" class="space-y-2 text-xs"></div>
+        </div>
+
+        <!-- Activity & Safety Summary -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-peel-400">Swipes Summary</h3>
+            <div id="inspect-swipes-summary" class="space-y-1 text-xs text-mist/70"></div>
+          </div>
+          <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-peel-400">Blocks &amp; Safety Summary</h3>
+            <div id="inspect-blocks-summary" class="space-y-1 text-xs text-mist/70"></div>
+          </div>
+        </div>
+
+        <!-- Invite Codes -->
+        <div class="rounded-2xl border border-white/10 bg-ink-800/60 p-4 space-y-2">
+          <h3 class="text-xs font-semibold uppercase tracking-wide text-peel-400">Invite Codes Generated</h3>
+          <ul id="inspect-invite-codes" class="space-y-1.5 text-xs font-mono text-mist/70"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOKEN_KEY = "clementine_admin_token";
+    const RESET_PHRASE = "RESET CLEMENTINE";
+    const $ = (id) => document.getElementById(id);
+    let users = [];
+
+    const show = (el, on, display = "block") => {
+      el.classList.toggle("hidden", !on);
+      if (display === "flex") el.classList.toggle("flex", on);
+    };
+    const setError = (el, msg) => { el.textContent = msg || ""; show(el, !!msg); };
+
+    async function api(path, options = {}) {
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      const res = await fetch(path, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && path !== "/api/admin/login") {
+        logout();
+        throw new Error("Session expired. Please sign in again.");
+      }
+      if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+      return data;
+    }
+
+    function logout() {
+      sessionStorage.removeItem(TOKEN_KEY);
+      users = [];
+      show($("dash-view"), false);
+      show($("login-view"), true, "flex");
+    }
+
+    function showDashboard() {
+      show($("login-view"), false, "flex");
+      show($("dash-view"), true);
+      loadUsers();
+    }
+
+    async function loadUsers() {
+      setError($("dash-error"), "");
+      try {
+        users = await api("/api/admin/users");
+        render();
+      } catch (err) {
+        setError($("dash-error"), err.message);
+      }
+    }
+
+    function cell(text, cls = "") {
+      const td = document.createElement("td");
+      td.className = `px-4 py-3 ${cls}`;
+      td.textContent = text ?? "—";
+      return td;
+    }
+
+    function render() {
+      const q = $("search").value.trim().toLowerCase();
+      const rows = users.filter((u) =>
+        !q || [u.username, u.display_name, u.city].some((v) => (v || "").toLowerCase().includes(q))
+      );
+      $("user-count").textContent = `${users.length} user${users.length === 1 ? "" : "s"}`;
+      show($("empty"), rows.length === 0);
+
+      const body = $("users-body");
+      body.replaceChildren();
+      rows.forEach((u) => {
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-white/10 cursor-pointer transition";
+        tr.append(
+          cell(u.username, "font-medium text-peel-400"),
+          cell(u.display_name),
+          cell(u.age),
+          cell(u.city),
+          cell(u.gender),
+          cell(u.is_panic_mode ? "Ghost Active" : "Visible", u.is_panic_mode ? "text-red-300 font-medium" : "text-mist/60"),
+          cell(new Date(u.created_at).toLocaleString(), "whitespace-nowrap text-mist/60"),
+        );
+        tr.addEventListener("click", (e) => {
+          if (e.target.closest("button")) return;
+          openInspector(u.user_id);
+        });
+
+        const td = document.createElement("td");
+        td.className = "px-4 py-3 text-right";
+
+        const inspectBtn = document.createElement("button");
+        inspectBtn.className = "mr-2 rounded-md border border-peel-500/40 bg-peel-500/10 px-2.5 py-1 text-xs text-peel-300 hover:bg-peel-500/20 transition";
+        inspectBtn.textContent = "Inspect";
+        inspectBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openInspector(u.user_id);
+        });
+
+        const btn = document.createElement("button");
+        btn.className = "rounded-md border border-red-500/40 px-3 py-1 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50 transition";
+        btn.textContent = "Delete";
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteUser(u, btn);
+        });
+
+        td.append(inspectBtn, btn);
+        tr.appendChild(td);
+        body.appendChild(tr);
+      });
+    }
+
+    async function deleteUser(user, btn) {
+      if (!confirm(`Delete "${user.username}" and all of their data and photos? This cannot be undone.`)) return;
+      if (btn) btn.disabled = true;
+      try {
+        await api(`/api/admin/users/${encodeURIComponent(user.user_id)}`, { method: "DELETE" });
+        users = users.filter((u) => u.user_id !== user.user_id);
+        render();
+      } catch (err) {
+        if (btn) btn.disabled = false;
+        setError($("dash-error"), err.message);
+      }
+    }
+
+    // Inspector Modal
+    let currentInspectedUser = null;
+
+    async function openInspector(userId) {
+      show($("inspector-modal"), true, "flex");
+      show($("inspect-loading"), true);
+      show($("inspect-content"), false);
+      setError($("inspect-error"), "");
+      currentInspectedUser = null;
+
+      try {
+        const data = await api(`/api/admin/users/${encodeURIComponent(userId)}/details`);
+        currentInspectedUser = data;
+        renderInspectorDetails(data);
+        show($("inspect-loading"), false);
+        show($("inspect-content"), true);
+      } catch (err) {
+        show($("inspect-loading"), false);
+        setError($("inspect-error"), err.message || "Failed to load user details.");
+      }
+    }
+
+    function closeInspector() {
+      show($("inspector-modal"), false, "flex");
+      currentInspectedUser = null;
+    }
+
+    function renderInspectorDetails(data) {
+      const u = data.user || {};
+      const p = data.profile || {};
+      const photos = data.photos || [];
+      const matches = data.matches || [];
+      const swipes = data.swipes_summary || {};
+      const blocks = data.blocks_summary || {};
+      const invites = data.invite_codes || [];
+
+      $("inspect-avatar").textContent = (p.display_name || u.username || "?").slice(0, 1).toUpperCase();
+      $("inspect-title").textContent = p.display_name || u.username || "User Details";
+      $("inspect-alias-badge").textContent = p.is_alias === false ? "[Real Name]" : "[Alias]";
+      $("inspect-sub").textContent = `@${u.username || "unknown"} — ID: ${u.id || "—"}`;
+
+      $("inspect-ghost-status").textContent = u.is_panic_mode ? "👻 Active (Hidden)" : "🌐 Visible";
+      $("inspect-ghost-status").className = `text-xs font-semibold ${u.is_panic_mode ? "text-red-300" : "text-emerald-400"}`;
+
+      $("inspect-banned-status").textContent = u.is_banned ? "🚫 Banned" : "✅ Active";
+      $("inspect-banned-status").className = `text-xs font-semibold ${u.is_banned ? "text-red-400" : "text-emerald-400"}`;
+
+      $("inspect-invited-by").textContent = u.invited_by || "None (Open Seed)";
+      $("inspect-created-at").textContent = u.created_at ? new Date(u.created_at).toLocaleString() : "—";
+
+      // Profile grid
+      const profGrid = $("inspect-profile-grid");
+      profGrid.innerHTML = "";
+      const fields = [
+        ["City", p.city || "—"],
+        ["Age", p.age != null ? `${p.age}` : "—"],
+        ["Gender", p.gender || "—"],
+        ["Looking For", p.looking_for || "—"],
+        ["Age Range", (p.looking_age_min != null && p.looking_age_max != null) ? `${p.looking_age_min} – ${p.looking_age_max}` : "18 – 60"],
+        ["Religious Heritage", p.religious_background ? (p.religious_background === "muslim" ? "Muslim" : p.religious_background === "christian" ? "Christian" : p.religious_background) : "—"],
+        ["Same Heritage Only", p.same_background_only ? "Yes 🔒" : "No 🌐"],
+        ["Photo Vis. Mode", p.personal_photo_visibility || "blurred"],
+        ["Smoking", p.smoker || "—"],
+        ["Drinking", p.drinker || "—"],
+      ];
+      fields.forEach(([label, val]) => {
+        const div = document.createElement("div");
+        div.className = "rounded-xl border border-white/5 bg-ink-900/60 p-2.5 space-y-0.5";
+        div.innerHTML = `<p class="text-[10px] uppercase tracking-wide text-mist/50">${label}</p><p class="font-medium text-white">${val}</p>`;
+        profGrid.appendChild(div);
+      });
+
+      $("inspect-bio").textContent = p.bio || "No bio provided.";
+
+      // Intents
+      const intentsBox = $("inspect-intents");
+      intentsBox.innerHTML = "";
+      (p.intent_tags || []).forEach((t) => {
+        const span = document.createElement("span");
+        span.className = "rounded-full bg-peel-500/15 px-2.5 py-0.5 text-xs font-medium text-peel-400";
+        span.textContent = t.replace("_", " ");
+        intentsBox.appendChild(span);
+      });
+      if (!(p.intent_tags || []).length) intentsBox.innerHTML = '<span class="text-xs text-mist/40">None</span>';
+
+      // Interests
+      const interestsBox = $("inspect-interests");
+      interestsBox.innerHTML = "";
+      (p.interests || []).forEach((i) => {
+        const span = document.createElement("span");
+        span.className = "rounded-full bg-ink-700 px-2.5 py-0.5 text-xs text-mist/80";
+        span.textContent = i;
+        interestsBox.appendChild(span);
+      });
+      if (!(p.interests || []).length) interestsBox.innerHTML = '<span class="text-xs text-mist/40">None</span>';
+
+      // Songs
+      const songsBox = $("inspect-songs");
+      songsBox.innerHTML = (p.favorite_songs || []).length
+        ? (p.favorite_songs || []).map((s) => `• ${s}`).join("<br>")
+        : '<span class="text-mist/40">None</span>';
+
+      // Photos
+      const photoGrid = $("inspect-photos-grid");
+      photoGrid.innerHTML = "";
+      $("inspect-photo-count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
+      if (!photos.length) {
+        photoGrid.innerHTML = '<p class="col-span-full text-xs text-mist/40 py-2">No uploaded photos.</p>';
+      } else {
+        photos.forEach((photo) => {
+          const card = document.createElement("div");
+          card.className = "relative rounded-2xl border border-white/10 bg-ink-900 overflow-hidden space-y-1 p-1";
+          const visBadge = photo.visibility === "public" ? "🌐 Public" : photo.visibility === "matches_only" ? "🤝 Matches" : "🔒 Blurred";
+          card.innerHTML = `
+            <div class="h-28 w-full bg-ink-950 overflow-hidden rounded-xl relative">
+              ${photo.url ? `<img src="${photo.url}" class="h-full w-full object-cover" alt="" />` : `<div class="flex h-full items-center justify-center text-[10px] text-mist/40">No URL</div>`}
+              <span class="absolute top-1 left-1 rounded-full bg-black/80 px-2 py-0.5 text-[9px] font-semibold text-peel-400 border border-white/20">${photo.tier}</span>
+              <span class="absolute bottom-1 right-1 rounded-full bg-black/80 px-2 py-0.5 text-[9px] font-semibold text-white border border-white/20">${visBadge}</span>
+            </div>
+            <div class="px-1 py-1 text-[10px] text-mist/50 flex justify-between">
+              <span>Pos: ${photo.position}</span>
+              <span>${photo.created_at ? new Date(photo.created_at).toLocaleDateString() : ""}</span>
+            </div>
+          `;
+          photoGrid.appendChild(card);
+        });
+      }
+
+      // Matches
+      const matchesList = $("inspect-matches-list");
+      matchesList.innerHTML = "";
+      $("inspect-matches-count").textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+      if (!matches.length) {
+        matchesList.innerHTML = '<p class="text-xs text-mist/40 py-1">No active matches.</p>';
+      } else {
+        matches.forEach((m) => {
+          const div = document.createElement("div");
+          div.className = "flex items-center justify-between rounded-xl border border-white/10 bg-ink-900 px-3 py-2";
+          div.innerHTML = `
+            <div>
+              <p class="font-semibold text-white">Partner: @${m.partner_username || m.partner_id}</p>
+              <p class="text-[10px] text-mist/50">Match ID: ${m.id} · ${m.created_at ? new Date(m.created_at).toLocaleDateString() : ""}</p>
+            </div>
+            <div class="text-right text-[10px] space-y-0.5">
+              <span class="inline-block rounded-full bg-ink-800 px-2 py-0.5 ${m.my_consent ? "text-emerald-400" : "text-mist/40"}">My consent: ${m.my_consent ? "Granted" : "Locked"}</span><br>
+              <span class="inline-block rounded-full bg-ink-800 px-2 py-0.5 ${m.partner_consent ? "text-emerald-400" : "text-mist/40"}">Partner consent: ${m.partner_consent ? "Granted" : "Locked"}</span>
+            </div>
+          `;
+          matchesList.appendChild(div);
+        });
+      }
+
+      // Swipes summary
+      const swipesBox = $("inspect-swipes-summary");
+      swipesBox.innerHTML = `
+        <p>• Total Swipes Sent: <strong class="text-white">${swipes.total_sent || 0}</strong></p>
+        <p>• Likes Sent: <strong class="text-emerald-400">${swipes.likes_sent || 0}</strong></p>
+        <p>• Passes Sent: <strong class="text-red-300">${swipes.passes_sent || 0}</strong></p>
+        <p>• Incoming Likes Received: <strong class="text-peel-400">${swipes.likes_received || 0}</strong></p>
+      `;
+
+      // Blocks summary
+      const blocksBox = $("inspect-blocks-summary");
+      blocksBox.innerHTML = `
+        <p>• Users Blocked by Account: <strong class="text-white">${blocks.blocked_users_count || 0}</strong></p>
+        <p>• Users Who Blocked Account: <strong class="text-white">${blocks.blocked_by_count || 0}</strong></p>
+      `;
+
+      // Invite codes
+      const invitesList = $("inspect-invite-codes");
+      invitesList.innerHTML = "";
+      if (!invites.length) {
+        invitesList.innerHTML = '<li class="text-xs font-sans text-mist/40">No invite codes generated.</li>';
+      } else {
+        invites.forEach((inv) => {
+          const li = document.createElement("li");
+          li.className = "flex items-center justify-between rounded-xl border border-white/5 bg-ink-900/60 px-3 py-1.5";
+          const status = inv.used_by ? `<span class="text-red-300">Used by ${inv.used_by.slice(0, 8)}… (${new Date(inv.used_at).toLocaleDateString()})</span>` : '<span class="text-emerald-400 font-sans">Unused</span>';
+          li.innerHTML = `<span>${inv.code}</span> ${status}`;
+          invitesList.appendChild(li);
+        });
+      }
+
+      // Bind delete button in modal
+      const delBtn = $("inspect-delete-btn");
+      delBtn.onclick = () => {
+        deleteUser({ user_id: u.id, username: u.username }, delBtn).then(() => closeInspector());
+      };
+    }
+
+    // Wipe modal
+    function openWipe() {
+      $("wipe-confirm").value = "";
+      $("wipe-run").disabled = true;
+      setError($("wipe-error"), "");
+      show($("wipe-modal"), true, "flex");
+      $("wipe-confirm").focus();
+    }
+    const closeWipe = () => show($("wipe-modal"), false, "flex");
+
+    async function runWipe() {
+      const btn = $("wipe-run");
+      btn.disabled = true;
+      btn.textContent = "Wiping…";
+      setError($("wipe-error"), "");
+      try {
+        await api("/api/admin/reset", { method: "POST", body: JSON.stringify({ confirm: $("wipe-confirm").value }) });
+        closeWipe();
+        await loadUsers();
+      } catch (err) {
+        setError($("wipe-error"), err.message);
+        btn.disabled = $("wipe-confirm").value !== RESET_PHRASE;
+      } finally {
+        btn.textContent = "Wipe everything";
+      }
+    }
+
+    $("login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const submit = event.target.querySelector("button");
+      submit.disabled = true;
+      setError($("login-error"), "");
+      try {
+        const { token } = await api("/api/admin/login", {
+          method: "POST",
+          body: JSON.stringify({ username: $("login-username").value.trim(), password: $("login-password").value }),
+        });
+        sessionStorage.setItem(TOKEN_KEY, token);
+        $("login-password").value = "";
+        showDashboard();
+      } catch (err) {
+        setError($("login-error"), err.message);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    $("refresh-btn").addEventListener("click", loadUsers);
+    $("logout-btn").addEventListener("click", logout);
+    $("search").addEventListener("input", render);
+    $("wipe-btn").addEventListener("click", openWipe);
+    $("wipe-cancel").addEventListener("click", closeWipe);
+    $("wipe-run").addEventListener("click", runWipe);
+    $("wipe-confirm").addEventListener("input", (e) => {
+      $("wipe-run").disabled = e.target.value !== RESET_PHRASE;
+    });
+    $("wipe-modal").addEventListener("click", (e) => { if (e.target === $("wipe-modal")) closeWipe(); });
+
+    $("inspect-close-btn")?.addEventListener("click", closeInspector);
+    $("inspector-modal")?.addEventListener("click", (e) => { if (e.target === $("inspector-modal")) closeInspector(); });
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeInspector(); closeWipe(); } });
+
+    sessionStorage.getItem(TOKEN_KEY) ? showDashboard() : logout();
+  </script>
+</body>
+</html>

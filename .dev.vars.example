@@ -1,0 +1,5 @@
+# Local development environment bindings for Cloudflare Workers (npx wrangler dev)
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SERVICE_KEY=your-supabase-service-key-here
+SUPABASE_ANON_KEY=your-supabase-anon-key-here
+JWT_SECRET=your-jwt-secret-key-change-in-production
